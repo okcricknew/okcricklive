@@ -51,18 +51,21 @@ export default function StatsSection({ match, currentBatters, getBatStats, bowle
       {stableBatters.map((playerName) => {
         const stats = getBatStats(playerName);
         const isStriker = playerName === match.striker;
+        const isOut = stats.isOut === true;
         const strikeRate = stats.balls > 0 
           ? ((stats.runs / stats.balls) * 100).toFixed(1) 
           : '0.0';
 
         return (
           <div 
-            key={playerName} 
-            onClick={() => handleManualStrikeSwap(playerName)}
-            className={`grid grid-cols-12 border-b border-gray-100 py-3 px-3 transition-all cursor-pointer active:bg-orange-50 ${
-              isStriker ? 'bg-orange-50/40' : ''
-            }`}
-          >
+  key={playerName} 
+  onClick={() => !isOut && handleManualStrikeSwap(playerName)}
+  className={`grid grid-cols-12 border-b border-gray-100 py-3 px-3 transition-all ${
+    isOut ? 'opacity-[0.15] pointer-events-none' : 'cursor-pointer active:bg-orange-50'
+  } ${
+    isStriker ? 'bg-orange-50/40' : ''
+  }`}
+>
             <div className={`col-span-6 flex items-center gap-2 truncate ${
               isStriker ? 'text-slate-900 font-black' : 'text-gray-500 font-bold'
             }`}>
