@@ -33,8 +33,27 @@ export default function StatsSection({ match, currentBatters, getBatStats, bowle
 
   const economy = calculateEconomy();
 
-  // --- FIX: Stable Display Order ---
-  const stableBatters = [...currentBatters].sort();
+  // Preserve both batting slots and show dismissed batter
+// until a replacement is selected.
+const stableBatters = ["striker", "nonStriker"].map((slot, index) => {
+  const currentName = currentBatters?.[index];
+
+  if (currentName) return currentName;
+
+  const dismissedBall = [...(match?.ballHistory || [])]
+    .reverse()
+    .find(
+      (ball) =>
+        Number(ball.innings || 1) === Number(match?.innings || 1) &&
+        ball.wicketInfo &&
+        ball.wicketInfo.isStriker === (slot === "striker")
+    );
+
+  return dismissedBall?.wicketInfo?.batsmanName ||
+    (slot === "striker"
+      ? dismissedBall?.striker
+      : dismissedBall?.nonStriker) || "";
+}).filter(Boolean);
 
   return (
     <div className="bg-white text-[11px] flex-shrink-0 shadow-sm">
@@ -49,8 +68,9 @@ export default function StatsSection({ match, currentBatters, getBatStats, bowle
       </div>
       
       {stableBatters.map((playerName) => {
-        const stats = getBatStats(playerName);
-        const isStriker = playerName === match.striker;
+  const stats = getBatStats(playerName);
+  const isOut = stats.isOut === true;
+  const isStriker = !isOut && playerName === match.striker;
         const strikeRate = stats.balls > 0 
           ? ((stats.runs / stats.balls) * 100).toFixed(1) 
           : '0.0';
@@ -58,8 +78,10 @@ export default function StatsSection({ match, currentBatters, getBatStats, bowle
         return (
           <div 
   key={playerName} 
-  onClick={() => handleManualStrikeSwap(playerName)}
-  className={`grid grid-cols-12 border-b border-gray-100 py-3 px-3 transition-all cursor-pointer active:bg-orange-50 ${
+  onClick={() => !isOut && handleManualStrikeSwap(playerName)}
+  className={`grid grid-cols-12 border-b border-gray-100 py-3 px-3 transition-all ${
+    isOut ? 'opacity-20 pointer-events-none' : 'cursor-pointer active:bg-orange-50'
+  } ${
     isStriker ? 'bg-orange-50/40' : ''
   }`}
 >
