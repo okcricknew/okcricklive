@@ -264,7 +264,7 @@ setIsBatsmanSelectionPending(true);
 
         <StatsSection 
           match={match} 
-          currentBatters={[match?.striker || "", match?.nonStriker || ""]}
+          currentBatters={[match?.striker, match?.nonStriker].filter(Boolean).sort()}
           getBatStats={(n) => match?.battingStats?.[n] || { runs: 0, balls: 0 }} 
           bowlerStats={match?.bowlingStats?.[match?.bowler] || { runs: 0, wickets: 0 }} 
           isOverComplete={isOverComplete} 
