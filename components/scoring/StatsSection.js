@@ -33,27 +33,9 @@ export default function StatsSection({ match, currentBatters, getBatStats, bowle
 
   const economy = calculateEconomy();
 
-  // Preserve both batting slots and show dismissed batter
-// until a replacement is selected.
-const stableBatters = ["striker", "nonStriker"].map((slot, index) => {
-  const currentName = currentBatters?.[index];
-
-  if (currentName) return currentName;
-
-  const dismissedBall = [...(match?.ballHistory || [])]
-    .reverse()
-    .find(
-      (ball) =>
-        Number(ball.innings || 1) === Number(match?.innings || 1) &&
-        ball.wicketInfo &&
-        ball.wicketInfo.isStriker === (slot === "striker")
-    );
-
-  return dismissedBall?.wicketInfo?.batsmanName ||
-    (slot === "striker"
-      ? dismissedBall?.striker
-      : dismissedBall?.nonStriker) || "";
-}).filter(Boolean);
+  // The parent supplies fixed batting slots, independent of striker rotation.
+  // Keep the original row order; an empty slot is not re-sorted into another row.
+  const stableBatters = (currentBatters || []).filter(Boolean);
 
   return (
     <div className="bg-white text-[11px] flex-shrink-0 shadow-sm">
@@ -147,4 +129,4 @@ const stableBatters = ["striker", "nonStriker"].map((slot, index) => {
       </div>
     </div>
   );
-        }
+}
