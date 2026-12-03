@@ -282,13 +282,32 @@ if (totalWicketsAbhi < 9) {
     // --- BATTING STATS UPDATE END ---
     
     const ballLog = {
-      id: Date.now(), runs, type: ballType, subCategory: subCategory, striker: match.striker, nonStriker: match.nonStriker,
-      bowler: match.bowler, over: currentOverCount, deliveryNum: (match.ballHistory?.length || 0) + 1, 
-      timestamp: new Date().toISOString(), innings: match.innings || 1, 
-      runsAtMoment: (match.totalRuns || 0) + totalRunValue,
-      isLegal: ballType !== "PENALTY",
-      ...(isValidWicket && { wicketInfo: wicketData })
-    };
+  id: Date.now(),
+  runs,
+  type: ballType,
+  subCategory,
+  striker: match.striker,
+  nonStriker: match.nonStriker,
+  bowler: match.bowler,
+  over: currentOverCount,
+  deliveryNum: (match.ballHistory?.length || 0) + 1,
+  timestamp: new Date().toISOString(),
+  innings: match.innings || 1,
+  runsAtMoment: (match.totalRuns || 0) + totalRunValue,
+  isLegal: ballType !== "PENALTY",
+
+  ...(isValidWicket && {
+    wicketInfo: wicketData,
+    battingUndoSnapshot: {
+      battingPlayers: match.battingPlayers || [],
+      battingSlot1: match.battingSlot1 || "",
+      battingSlot2: match.battingSlot2 || "",
+      battingStats: match.battingStats || {},
+      striker: match.striker || "",
+      nonStriker: match.nonStriker || ""
+    }
+  })
+};
 
     if (match.bowler) {
       const bName = match.bowler;
@@ -522,13 +541,38 @@ if (lastBall.type === "PENALTY") {
       }
       
       if (isWicket) {
-        undoUpdates.totalWickets = increment(-1);
-        const outPlayer = lastBall.wicketInfo?.batsmanName || lastBall.striker;
-        undoUpdates[`battingStats.${outPlayer}.isOut`] = false;
-        undoUpdates[`battingStats.${outPlayer}.outType`] = "";
-        if (lastBall.bowler && lastBall.type !== 'NB' && lastBall.wicketInfo?.bowlerWicket) {
-          undoUpdates[`bowlingStats.${lastBall.bowler}.wickets`] = increment(-1);
-        }
+  undoUpdates.totalWickets = increment(-1);
+
+  const outPlayer =
+    lastBall.wicketInfo?.batsmanName || lastBall.striker;
+
+  const snapshot = lastBall.battingUndoSnapshot;
+
+  if (snapshot) {
+    // Restore complete batting state before wicket
+    undoUpdates.battingPlayers = snapshot.battingPlayers || [];
+
+    undoUpdates.battingSlot1 = snapshot.battingSlot1 || "";
+    undoUpdates.battingSlot2 = snapshot.battingSlot2 || "";
+
+    undoUpdates.battingStats = snapshot.battingStats || {};
+
+    undoUpdates.striker = snapshot.striker || "";
+    undoUpdates.nonStriker = snapshot.nonStriker || "";
+
+  } else {
+    // Backward compatibility for old ball history
+    undoUpdates[`battingStats.${outPlayer}.isOut`] = false;
+    undoUpdates[`battingStats.${outPlayer}.outType`] = "";
+  }
+
+  if (
+    lastBall.bowler &&
+    lastBall.type !== 'NB' &&
+    lastBall.wicketInfo?.bowlerWicket
+  ) {
+    undoUpdates[`bowlingStats.${lastBall.bowler}.wickets`] = increment(-1);
+  }
       }
 
       const currentMatchBalls = Number(match.ballsInOver || 0);
