@@ -308,7 +308,9 @@ const balls = match?.ballHistory?.filter(
 ) || [];
 
 // legal balls count
-const legalBalls = balls.filter(b => !['WD','NB'].includes(b.type));
+const legalBalls = balls.filter(
+  b => !['WD', 'NB', 'PENALTY'].includes(b.type)
+);
 
 let emptyNeeded = Math.max(0, 6 - legalBalls.length);
 
