@@ -36,7 +36,7 @@ export default function ScoringPanel({ match, tId }) {
   
   const scrollRef = useRef(null);
 
-  // --- ULTRA FAST TRANSITION CONFIG ---
+  // ---- ULTRA FAST TRANSITION CONFIG ----
   const fastTransition = { duration: 0.1, ease: "easeOut" };
 
   // Modals State
