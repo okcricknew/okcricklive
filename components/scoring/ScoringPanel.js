@@ -45,6 +45,7 @@ export default function ScoringPanel({ match, tId }) {
   const [isOutModalOpen, setIsOutModalOpen] = useState(false);
   const [isNewBatsmanModalOpen, setIsNewBatsmanModalOpen] = useState(false);
   const [replacementSlot, setReplacementSlot] = useState(null);
+  const [replacementDisplaySlot, setReplacementDisplaySlot] = useState(null);
   const [isInningsModalOpen, setIsInningsModalOpen] = useState(false);
   const [isExtraModalOpen, setIsExtraModalOpen] = useState(false);
   const [selectedExtraType, setSelectedExtraType] = useState('WD');
@@ -106,6 +107,26 @@ export default function ScoringPanel({ match, tId }) {
       }
     }
   }, [showInningsBreak, match?.innings, match?.striker, match?.totalRuns, isMatchCompletedInDB, isProcessing]);
+
+  // Backfill fixed display slots for matches created before this update.
+  // Existing battingPlayers order stores the two original openers first.
+  useEffect(() => {
+    if (!tId || !match?.id) return;
+    const updates = {};
+    const openingBall = (match.ballHistory || []).find(
+      (ball) => Number(ball.innings || 1) === Number(match.innings || 1) && ball.striker && ball.nonStriker
+    );
+    const slot1 = match.battingPlayers?.[0] || openingBall?.striker || "";
+    const slot2 = match.battingPlayers?.[1] || openingBall?.nonStriker || "";
+
+    if (!match.battingSlot1 && slot1) updates.battingSlot1 = slot1;
+    if (!match.battingSlot2 && slot2) updates.battingSlot2 = slot2;
+
+    if (Object.keys(updates).length) {
+      updateDoc(doc(db, 'tournaments', tId, 'matches', match.id), updates)
+        .catch((error) => console.error("Batting slot migration error:", error));
+    }
+  }, [tId, match?.id, match?.innings, match?.battingSlot1, match?.battingSlot2, match?.battingPlayers, match?.ballHistory]);
   
 
   // --- AUTO-PROMPT FOR NEW BATSMAN ---
@@ -180,6 +201,9 @@ setIsBatsmanSelectionPending(true);
         strikerId: sId,
         nonStriker: data.nonStriker || "",
         nonStrikerId: nsId,
+        // Fixed scoreboard rows; these do not change during strike rotation.
+        battingSlot1: data.striker || "",
+        battingSlot2: data.nonStriker || "",
         bowler: data.bowler || "",
         bowlerId: bId,
         [`battingStats.${data.striker}`]: { 
@@ -254,7 +278,7 @@ setIsBatsmanSelectionPending(true);
   animate={{ opacity: 1 }}
   className="fixed inset-0 w-full h-[100dvh] max-h-[100dvh] bg-[#001d3d] flex flex-col overflow-hidden text-slate-900"
 >
-        <ScoreHeader 
+      <ScoreHeader 
   match={match} 
   router={router} 
   isOverComplete={isOverComplete} 
@@ -264,7 +288,10 @@ setIsBatsmanSelectionPending(true);
 
         <StatsSection 
           match={match} 
-          currentBatters={[match?.striker, match?.nonStriker].filter(Boolean).sort()}
+          currentBatters={[
+            match?.battingSlot1 || match?.battingPlayers?.[0] || match?.striker || "",
+            match?.battingSlot2 || match?.battingPlayers?.[1] || match?.nonStriker || ""
+          ]}
           getBatStats={(n) => match?.battingStats?.[n] || { runs: 0, balls: 0 }} 
           bowlerStats={match?.bowlingStats?.[match?.bowler] || { runs: 0, wickets: 0 }} 
           isOverComplete={isOverComplete} 
@@ -501,7 +528,7 @@ className={`w-8 h-8 rounded-full border flex items-center justify-center text-[1
     
 
         {/* Modals Section */}
-        <MatchSummaryModal isOpen={isMatchSummaryModalOpen} match={finalMatchData || match} onClose={() => { setIsMatchSummaryModalOpen(false); router.push(`/tournament/${tId}`); }} />
+   <MatchSummaryModal isOpen={isMatchSummaryModalOpen} match={finalMatchData || match} onClose={() => { setIsMatchSummaryModalOpen(false); router.push(`/tournament/${tId}`); }} />
         <MatchCompletedModal isOpen={isMatchCompletedModalOpen} match={match} players={[...battingTeamPlayers, ...fieldingTeamPlayers]} onClose={() => setIsMatchCompletedModalOpen(false)} onFinishMatch={handleFinishMatch} />
         <InningsBreakModal isOpen={isInningsModalOpen} onClose={() => setIsInningsModalOpen(false)} match={match} onStartNextInnings={handleStartSecondInnings} />
         <EndOverModal isOpen={showEndOverModal} match={match} onClose={() => setShowEndOverModal(false)} onContinue={() => setShowEndOverModal(false)}
@@ -555,8 +582,10 @@ replacementSlot={replacementSlot}
     try {
       const matchRef = doc(db, 'tournaments', tId, 'matches', match.id);
       
-      // Exact dismissed batsman slot only
-const targetField = replacementSlot;
+      // Prefer the exact slot passed by the modal. If the page was refreshed
+      // after a wicket, recover the empty active slot from the match document.
+const targetField = position || replacementSlot ||
+  (!match?.striker ? "striker" : !match?.nonStriker ? "nonStriker" : null);
 
 if (!["striker", "nonStriker"].includes(targetField)) {
   console.error("Invalid replacement slot:", targetField);
@@ -568,9 +597,28 @@ if (match[targetField]) {
   return;
 }
 
+const latestWicketBall = [...(match?.ballHistory || [])].reverse().find(
+  (ball) => Number(ball.innings || 1) === Number(match?.innings || 1) && ball.wicketInfo?.batsmanName
+);
+const dismissedNameFromHistory = latestWicketBall?.wicketInfo?.batsmanName;
+const firstDisplayBatter = match?.battingSlot1 || match?.battingPlayers?.[0];
+const secondDisplayBatter = match?.battingSlot2 || match?.battingPlayers?.[1];
+const normalizePlayerName = (value) => String(value || "").trim().toUpperCase();
+const recoveredDisplaySlot =
+  dismissedNameFromHistory && normalizePlayerName(dismissedNameFromHistory) === normalizePlayerName(firstDisplayBatter)
+    ? "battingSlot1"
+    : dismissedNameFromHistory && normalizePlayerName(dismissedNameFromHistory) === normalizePlayerName(secondDisplayBatter)
+      ? "battingSlot2"
+      : null;
+const displayField = replacementDisplaySlot || recoveredDisplaySlot;
+
 const updatePayload = {
   [targetField]: name
 };
+
+if (["battingSlot1", "battingSlot2"].includes(displayField)) {
+  updatePayload[displayField] = name;
+}
 
       // 4. Stats initialize karein (Reset se bachne ke liye)
       if (!match.battingStats?.[name]) {
@@ -582,6 +630,7 @@ const updatePayload = {
       // 5. Database Update
       await updateDoc(matchRef, updatePayload);
       setReplacementSlot(null);
+      setReplacementDisplaySlot(null);
       setIsNewBatsmanModalOpen(false);
       setIsBatsmanSelectionPending(false);
       
@@ -605,6 +654,17 @@ const updatePayload = {
 setReplacementSlot(
   data.isStriker ? "striker" : "nonStriker"
 );
+    const dismissedName = data.batsmanName;
+    const firstDisplayBatter = match?.battingSlot1 || match?.battingPlayers?.[0];
+    const secondDisplayBatter = match?.battingSlot2 || match?.battingPlayers?.[1];
+    const normalizePlayerName = (value) => String(value || "").trim().toUpperCase();
+    setReplacementDisplaySlot(
+      dismissedName && normalizePlayerName(dismissedName) === normalizePlayerName(firstDisplayBatter)
+        ? "battingSlot1"
+        : dismissedName && normalizePlayerName(dismissedName) === normalizePlayerName(secondDisplayBatter)
+          ? "battingSlot2"
+          : (data.isStriker ? "battingSlot1" : "battingSlot2")
+    );
     try {
       // 1. Delivery ka asali type (NORMAL, WD, NB)
       const deliveryType = data.ballType; 
@@ -676,4 +736,4 @@ setReplacementSlot(
       </motion.div>
     </AnimatePresence>
   );
-    }
+     }
