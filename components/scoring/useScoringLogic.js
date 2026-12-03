@@ -299,7 +299,7 @@ if (nextBallCount === 6) {
 
 }
       
-    
+    } // Close: if (!isExtra && !isPenalty)
 
     const result = checkMatchResult(match, { ballRunValue: totalRunValue, isWicketBall: isValidWicket, newBallsInOver: nextBallCount });
     if (result) {
