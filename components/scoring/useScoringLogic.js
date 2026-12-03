@@ -419,8 +419,6 @@ setIsProcessing(false)
 
 };
 
-  
-
   // --- 4. UNDO BALL LOGIC ---
   const undoLastBall = async () => {
     if (isProcessing || !match || !match.id) return;
@@ -645,6 +643,9 @@ const startSecondInnings = async (finalOversFromModal) => {
       bowlerBalls: 0, 
       striker: "", 
       nonStriker: "", 
+      battingSlot1: "",
+      battingSlot2: "",
+      battingPlayers: [],
       bowler: "", 
       currentPartnership: { runs: 0, balls: 0 },
       battingStats: {}, 
@@ -711,3 +712,4 @@ handleTimedOut,
     }
   };
 };
+      
