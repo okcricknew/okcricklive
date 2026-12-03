@@ -240,18 +240,65 @@ if (totalWicketsAbhi < 9) {
   updates['currentPartnership.balls'] = increment(1);
       }
 
-      if (nextBallCount === 6 && !isValidWicket) {
-    // Normal ball par over khatam hone par strike change
-    if (runs % 2 === 0) { updates.striker = match.nonStriker; updates.nonStriker = match.striker; }
-} else if (Number(runs) % 2 !== 0 && !isValidWicket && !isPenalty) {
-    // !isPenalty lagane se ab 1, 3, 5 penalty par strike nahi badlegi
-    updates.striker = match.nonStriker;
-    updates.nonStriker = match.striker;
-      }
       
-    } else if (Number(runs) % 2 !== 0 && !isValidWicket && !isPenalty) {
-    updates.striker = match.nonStriker; updates.nonStriker = match.striker;
+if (nextBallCount === 6) {
+
+  if (isValidWicket) {
+
+    const dismissedName =
+      wicketData?.batsmanName || match.striker;
+
+    const dismissedSlot =
+      wicketData?.isStriker === false
+        ? "nonStriker"
+        : wicketData?.isStriker === true
+          ? "striker"
+          : dismissedName === match.nonStriker
+            ? "nonStriker"
+            : "striker";
+
+    // 10th wicket ya Run Out ko yahan automatically rotate nahi karna
+    // Run Out ke liye crossing information zaroori hai
+    if (
+      Number(match.totalWickets || 0) < 9 &&
+      outType !== "RUN OUT"
+    ) {
+
+      if (dismissedSlot === "striker") {
+        // Striker out: surviving batsman next over ka striker
+        updates.striker = match.nonStriker;
+        updates.nonStriker = "";
+
+      } else {
+        // Non-striker out: surviving batsman next over ka non-striker
+        updates.striker = "";
+        updates.nonStriker = match.striker;
+      }
     }
+
+  } else {
+
+    // 6th legal ball: odd runs par end change cancel
+    // even runs par end change apply
+    if (Number(runs) % 2 === 0) {
+      updates.striker = match.nonStriker;
+      updates.nonStriker = match.striker;
+    }
+
+  }
+
+} else if (
+  Number(runs) % 2 !== 0 &&
+  !isValidWicket &&
+  !isPenalty
+) {
+
+  // Normal odd-run strike rotation
+  updates.striker = match.nonStriker;
+  updates.nonStriker = match.striker;
+
+}
+      
     
 
     const result = checkMatchResult(match, { ballRunValue: totalRunValue, isWicketBall: isValidWicket, newBallsInOver: nextBallCount });
